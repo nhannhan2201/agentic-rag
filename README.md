@@ -18,9 +18,9 @@ User question
   │  HF download    │  │  1. Classify query intent     │
   │  HTML clean     │  │  2. Route to best retrieval   │
   │  Chunk text     │  │  3. Grade → retry if poor     │
-  │  Chroma index   │  │  4. Generate cited answer     │
+  │  Qdrant index   │  │  4. Generate cited answer     │
   │  BM25 index     │  │                               │
-  │  Graph index    │  │  dense · bm25 · hybrid        │
+  │  Neo4j index    │  │  dense · bm25 · hybrid        │
   └─────────────────┘  │  reranker · graph             │
                        └───────────────────────────────┘
 ```
@@ -29,156 +29,135 @@ Instead of always using the same retrieval pipeline, the agent classifies each q
 
 | Query type | Signal keywords | Retrieval |
 |------------|----------------|-----------|
-| `multi_hop` | "sửa đổi", "thay thế", "tham chiếu" | Graph traversal (amendment chains) |
-| `temporal` | "còn hiệu lực", "sau năm", "từ ngày" | Hybrid + date metadata filter |
-| `factual` / `reasoning` | everything else | Hybrid → CrossEncoder rerank |
+| `multi_hop` | "sửa đổi", "thay thế", "tham chiếu", "bổ sung", "bãi bỏ", "hướng dẫn" | Graph traversal (Neo4j relationships) |
+| `temporal` | "còn hiệu lực", "hết hiệu lực", "sau năm", "trước năm", "từ ngày", "hiệu lực" | Hybrid Search (Dense + BM25) |
+| `factual` / `reasoning` | everything else | Hybrid → Cross-Encoder rerank |
 
 If fewer than 2 relevant documents are found, the agent rewrites the query and retries with dense search.
 
 ## Stack
 
-| Component | Technology |
-|-----------|-----------|
-| Orchestration | [Deep Agents](https://github.com/langchain-ai/deepagents) (`create_deep_agent`) |
-| LLM | OpenAI · OpenRouter · vLLM · Gemini |
-| Embeddings | `google/embeddinggemma-300m` via vLLM server |
-| Vector store | ChromaDB (HTTP, Docker) |
-| Sparse retrieval | `rank-bm25` (BM25Okapi) |
-| Reranker | `BAAI/bge-reranker-v2-m3` CrossEncoder |
-| Graph | NetworkX DiGraph (amended_by · references · replaces) |
-| API | FastAPI |
+| Component | Technology | Description |
+|-----------|-----------|-------------|
+| Orchestration | [Deep Agents](https://github.com/langchain-ai/deepagents) | Intent classification and routing |
+| LLM | Google Gemini · OpenAI · OpenRouter · vLLM | Gemini 2.5 Flash recommended |
+| Embeddings | HuggingFace (Local CPU) · Gemini · OpenAI · vLLM | `keepitreal/vietnamese-sbert` (local CPU) or `gemini-embedding-2` |
+| Vector store | Qdrant | Vector database for dense semantic retrieval |
+| Sparse retrieval | `rank-bm25` (BM25Okapi) | Keyword search index |
+| Graph Database | Neo4j | Multi-hop relationships (amended_by · references · replaces) |
+| API | FastAPI | Back-end API services |
+| Web UI | HTML5 / JavaScript (React SPA) | Built-in chat interface served directly by FastAPI |
 
 ---
 
 ## Prerequisites
 
-- Python ≥ 3.11
-- Docker + Docker Compose
-- HuggingFace token (`HF_TOKEN`) — dataset is gated
-- One LLM API key
-- GPU machine (optional, for the vLLM embedding server)
+- **Python ≥ 3.11**
+- **Docker + Docker Compose** (for running Qdrant and Neo4j)
+- **HuggingFace Token** (`HF_TOKEN`) — the dataset is gated
+- **Gemini API Key** (or OpenAI/OpenRouter API key)
 
 ---
 
-## Quick start
+## Installation & Setup
 
-### 1. Install
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/ThuanNaN/aio-agentic-rag.git
 cd aio-agentic-rag
-pip install -e ".[all]"
 ```
 
-### 2. Configure
+### 2. Set up virtual environment & install dependencies
+
+Using Miniconda/Anaconda or venv:
+
+```bash
+# Create and activate environment
+conda create -n agentic-rag python=3.11 -y
+conda activate agentic-rag
+
+# Install package and dependencies
+pip install -e .
+```
+
+### 3. Configure environment variables
+
+Copy the example environment file and fill in your keys:
 
 ```bash
 cp .env.example .env
 ```
 
-Minimum required in `.env`:
+Ensure the following variables are set in `.env`:
+- `GOOGLE_API_KEY` (if using Gemini)
+- `HF_TOKEN` (required to download the gated dataset)
+- Configure `EMBEDDING_PROVIDER` and `EMBEDDING_MODEL` (default is `huggingface` with `keepitreal/vietnamese-sbert` for local CPU execution).
 
-```bash
-CHROMA_HOST=localhost
-CHROMA_PORT=8000
+---
 
-LLM_PROVIDER=openai
-LLM_MODEL=gpt-4o-mini
-OPENAI_API_KEY=sk-...
+## Running the Project
 
-EMBEDDING_BASE_URL=http://localhost:8080/v1
+### 1. Start Database Services (Qdrant & Neo4j)
 
-HF_TOKEN=hf_...
-```
-
-### 3. Start ChromaDB
+Run the databases in the background using Docker Compose:
 
 ```bash
 docker compose up -d
 ```
 
-| Service | URL |
-|---------|-----|
-| ChromaDB | `http://localhost:8000` |
-| Admin UI | `http://localhost:3001` |
+Verify that the services are up:
+*   **Qdrant Web UI**: `http://localhost:6333/dashboard`
+*   **Neo4j Browser**: `http://localhost:7474` (Credentials: `neo4j` / `password123`)
 
-> Admin UI connection string: `http://chroma:8000` (Docker-internal)
+### 2. Ingest Document Data *(Run once)*
 
-### 4. Start the embedding server
-
-```bash
-vllm serve google/embeddinggemma-300m --port 8080
-```
-
-### 5. Ingest documents *(run once)*
+To download the Vietnamese legal documents dataset, clean it, split it into chunks, and index it into Qdrant, BM25, and Neo4j, run:
 
 ```bash
-python scripts/ingest.py --sample 1000   # quick smoke test
-python scripts/ingest.py                 # full ~153k docs
+# Ingest a small sample of 100 documents (Recommended for quick testing)
+python run_ingest.py --sample 100
+
+# Ingest a larger sample of 1000 documents
+python run_ingest.py --sample 1000
+
+# Ingest the full dataset (~153k documents - takes significant time/resource)
+python run_ingest.py
 ```
 
-### 6. Start the API
+### 3. Start the API Server & Web UI
+
+Launch the FastAPI application:
 
 ```bash
-uvicorn src.api.app:app --reload
-# http://localhost:8000/docs
+python -m uvicorn src.api.app:app --reload
 ```
 
-### 7. Ask a question
+*   **Interactive API docs (Swagger)**: `http://localhost:8000/docs`
+*   **Built-in Web Chat UI**: Access `http://localhost:8000` directly in your browser.
+
+---
+
+## API Usage Example
+
+You can query the RAG system directly via HTTP POST requests:
 
 ```bash
 curl -s -X POST http://localhost:8000/query \
   -H "Content-Type: application/json" \
   -d '{
-    "question": "Luật Đất đai số 31/2024/QH15 có hiệu lực từ ngày nào?",
+    "question": "Mức xử phạt đối với người điều khiển xe máy vượt đèn đỏ là bao nhiêu?",
     "strategy": "agentic",
     "k": 5
   }' | python -m json.tool
-```
-
-```json
-{
-  "question": "Luật Đất đai số 31/2024/QH15 có hiệu lực từ ngày nào?",
-  "strategy": "agentic",
-  "answer": "Theo Luật Đất đai số 31/2024/QH15, luật này có hiệu lực thi hành từ ngày 01 tháng 01 năm 2025...",
-  "sources": [{"doc_id": "31_2024_QH15", "title": "Luật Đất đai", ...}],
-  "latency_ms": 412.3
-}
-```
-
----
-
-## Optional: Benchmarking
-
-Compare the agentic strategy against simpler baselines to measure quality gains:
-
-```bash
-python scripts/build_eval_set.py         # create gold QA template
-# → fill in expected_doc_ids in data/eval/gold_set.json
-
-python scripts/run_benchmark.py --strategy all --sample 8
-```
-
-```
-=============================================================
-Strategy          recall@5       ndcg@10  avg_latency_ms
-=============================================================
-naive               0.3125        0.2841           87.43
-hybrid              0.4375        0.3912          142.17
-reranker            0.5000        0.4530          389.62
-graph               0.4375        0.4021          201.38
-agentic             0.5625        0.5104          412.90
-=============================================================
 ```
 
 ---
 
 ## Dataset
 
-[`th1nhng0/vietnamese-legal-documents`](https://huggingface.co/datasets/th1nhng0/vietnamese-legal-documents)
+This project utilizes the [`th1nhng0/vietnamese-legal-documents`](https://huggingface.co/datasets/th1nhng0/vietnamese-legal-documents) dataset:
 
-| Config | Rows | Contents |
-|--------|------|---------|
-| `metadata` | ~153k | Title, type, authority, dates, sector, status |
-| `content` | ~153k | Full HTML body |
-| `relationships` | ~897k | Cross-document edges (amended_by · references · replaces) |
+- **`metadata`**: ~153k items containing document title, type, issuing authority, effective date, and status.
+- **`content`**: ~153k items containing the full HTML body.
+- **`relationships`**: ~897k cross-document relationships (e.g. `amended_by`, `references`, `replaces`).
