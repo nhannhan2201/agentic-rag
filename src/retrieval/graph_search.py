@@ -85,11 +85,19 @@ def graph_search(
                 "detail": "No new related documents found on the graph"
             })
 
-    # Step 3: Fetch chunks for these new documents from Chroma
+    # Step 3: Fetch chunks for these new documents from Qdrant
     all_docs = list(seed_docs)
     if new_ids:
-        id_filter = {"doc_id": {"$in": new_ids}}
-        extra_docs = dense_search(store, query, k=k * 2, metadata_filter=id_filter)
+        from qdrant_client.http import models
+        qdrant_filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="metadata.doc_id",
+                    match=models.MatchAny(any=new_ids)
+                )
+            ]
+        )
+        extra_docs = dense_search(store, query, k=k * 2, metadata_filter=qdrant_filter)
         all_docs.extend(extra_docs)
 
     # Step 4: Deduplicate and return top-k

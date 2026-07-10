@@ -63,8 +63,20 @@ def get_embeddings() -> Embeddings:
 
     if provider == "gemini":
         from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        return GoogleGenerativeAIEmbeddings(
-            model=config.embeddings.model or "models/text-embedding-004",
+        import time
+
+        class RateLimitedGoogleGenerativeAIEmbeddings(GoogleGenerativeAIEmbeddings):
+            def embed_documents(self, texts: list[str]) -> list[list[float]]:
+                results = []
+                batch_size = 100
+                for i in range(0, len(texts), batch_size):
+                    batch = texts[i : i + batch_size]
+                    results.extend(super().embed_documents(batch))
+                    time.sleep(1.0)
+                return results
+
+        return RateLimitedGoogleGenerativeAIEmbeddings(
+            model=config.embeddings.model or "models/gemini-embedding-2",
             google_api_key=config.generation.google_api_key,
         )
 
