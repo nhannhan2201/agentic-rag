@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trợ Lý Pháp Luật Việt Nam - Agentic RAG</title>
+    <!-- Tailwind CSS for layout utilities -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Google Fonts: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-[#090b0e] text-slate-100 font-['Outfit',sans-serif] h-screen overflow-hidden flex">
+
+    <!-- 1. LEFT SIDEBAR: Session History -->
+    <aside class="w-80 bg-[#0f1217] border-r border-slate-800/80 flex flex-col h-full z-10">
+        <!-- Sidebar Header -->
+        <div class="p-5 border-b border-slate-800/80 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="fa-solid fa-scale-balanced text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base leading-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">Legal RAG</h1>
+                    <span class="text-xs text-slate-500">Phiên bản Hệ Thống 2.0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- New Chat Button -->
+        <div class="p-4">
+            <button id="btn-new-chat" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-blue-500/10 hover:shadow-blue-500/20 transition-all duration-300 transform active:scale-95">
+                <i class="fa-solid fa-plus"></i> Cuộc hội thoại mới
+            </button>
+        </div>
+
+        <!-- Session List -->
+        <div class="flex-1 overflow-y-auto px-3 space-y-1.5" id="session-list">
+            <!-- Dynamically populated -->
+            <div class="text-center py-8 text-slate-500 text-sm">Chưa có phiên chat nào</div>
+        </div>
+
+        <!-- Sidebar Footer -->
+        <div class="p-4 border-t border-slate-800/80 bg-[#0c0e12] text-xs text-slate-500 flex items-center justify-between">
+            <span>Status: <span class="text-green-500 font-semibold">Online</span></span>
+            <span>Dockerized Neo4j</span>
+        </div>
+    </aside>
+
+    <!-- 2. MAIN CONTAINER -->
+    <main class="flex-1 flex flex-col h-full bg-[#0a0c10] relative">
+        <!-- Main Topbar Header -->
+        <header class="h-20 border-b border-slate-800/80 px-6 flex items-center justify-between bg-[#0f1217]/50 backdrop-blur-md">
+            <div>
+                <h2 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+                    Trợ lý Tư vấn Luật Việt Nam <span class="text-xs font-normal text-cyan-400 px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/20">Agentic</span>
+                </h2>
+                <p class="text-xs text-slate-400" id="current-session-title">Phiên làm việc mới</p>
+            </div>
+
+            <!-- Strategy Selectors -->
+            <div class="flex bg-slate-800/40 p-1.5 rounded-2xl border border-slate-800/60" id="strategy-selector">
+                <button data-strategy="naive" class="strategy-btn px-4 py-2 rounded-xl text-xs font-medium transition-all duration-300">Naive</button>
+                <button data-strategy="hybrid" class="strategy-btn px-4 py-2 rounded-xl text-xs font-medium transition-all duration-300">Hybrid</button>
+                <button data-strategy="reranker" class="strategy-btn px-4 py-2 rounded-xl text-xs font-medium transition-all duration-300">Rerank</button>
+                <button data-strategy="graph" class="strategy-btn px-4 py-2 rounded-xl text-xs font-medium transition-all duration-300">Graph</button>
+                <button data-strategy="agentic" class="strategy-btn active px-4 py-2 rounded-xl text-xs font-medium transition-all duration-300">Agentic</button>
+            </div>
+        </header>
+
+        <!-- Chat messages view -->
+        <div class="flex-1 overflow-y-auto p-8 space-y-6 flex flex-col" id="chat-messages">
+            <!-- Welcome Screen -->
+            <div class="m-auto max-w-xl text-center space-y-6 py-12" id="welcome-screen">
+                <div class="w-16 h-16 rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mx-auto shadow-2xl">
+                    <i class="fa-solid fa-scale-balanced text-3xl text-blue-400"></i>
+                </div>
+                <div class="space-y-2">
+                    <h3 class="text-2xl font-bold text-slate-100">Tôi có thể giúp gì cho bạn hôm nay?</h3>
+                    <p class="text-slate-400 text-sm">Hệ thống RAG tự động định tuyến thông minh dựa trên câu hỏi, tra cứu văn bản luật mới nhất qua đồ thị quan hệ luật trên Neo4j.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-left">
+                    <button class="sample-query-btn p-4 rounded-2xl bg-slate-800/20 border border-slate-800 hover:bg-slate-800/40 hover:border-slate-700/80 transition-all text-xs text-slate-300">
+                        <strong>Factual:</strong> Luật Đất đai số 31/2024/QH15 có hiệu lực từ ngày nào?
+                    </button>
+                    <button class="sample-query-btn p-4 rounded-2xl bg-slate-800/20 border border-slate-800 hover:bg-slate-800/40 hover:border-slate-700/80 transition-all text-xs text-slate-300">
+                        <strong>Multi-hop:</strong> Nghị định nào sửa đổi Nghị định 43/2014/NĐ-CP?
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Input Area -->
+        <div class="p-6 bg-gradient-to-t from-[#0a0c10] via-[#0a0c10] to-transparent">
+            <div class="max-w-4xl mx-auto">
+                <div class="bg-[#12161f] border border-slate-800 rounded-3xl p-3 shadow-xl flex flex-col gap-2">
+                    <!-- Preview Uploaded Image -->
+                    <div id="image-preview-container" class="hidden px-3 pt-2">
+                        <div class="relative inline-block">
+                            <img id="image-preview" src="" class="h-20 rounded-xl border border-slate-700 object-cover">
+                            <button id="btn-remove-image" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-500 hover:bg-red-400 text-white flex items-center justify-center text-xs shadow-md">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3">
+                        <!-- Image Upload trigger -->
+                        <label for="image-upload" class="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer transition-all">
+                            <i class="fa-regular fa-image text-lg"></i>
+                            <input type="file" id="image-upload" accept="image/*" class="hidden">
+                        </label>
+                        
+                        <!-- Text Input -->
+                        <textarea id="chat-input" rows="1" placeholder="Hỏi điều gì đó về Luật pháp Việt Nam..." class="flex-1 bg-transparent border-0 outline-none text-slate-100 placeholder-slate-500 text-sm py-3 resize-none focus:ring-0 focus:outline-none max-h-32"></textarea>
+                        
+                        <!-- Send Button -->
+                        <button id="btn-send" class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-400 hover:from-blue-500 hover:to-cyan-300 text-white flex items-center justify-center shadow-lg shadow-blue-500/20 transition-all active:scale-95">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+                <p class="text-center text-[10px] text-slate-600 mt-3">Hệ thống AI có thể trích dẫn sai lệch. Vui lòng đối chiếu trực tiếp file PDF nguồn được đính kèm ở cột bên phải.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- 3. RIGHT PANEL: Trace Steps & Sources -->
+    <aside class="w-96 bg-[#0f1217] border-l border-slate-800/80 flex flex-col h-full z-10" id="right-panel">
+        <!-- Tabs Header -->
+        <div class="h-20 border-b border-slate-800/80 flex items-center px-6 gap-6">
+            <button class="panel-tab-btn active font-bold text-sm text-slate-100 border-b-2 border-blue-500 pb-2 transition-all" data-panel="trace">Cây Vết Xử Lý</button>
+            <button class="panel-tab-btn font-bold text-sm text-slate-400 pb-2 transition-all" data-panel="sources">Căn Cứ Pháp Lý</button>
+        </div>
+
+        <!-- Trace steps container -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6" id="panel-content-trace">
+            <div class="text-slate-500 text-sm text-center py-12">Hỏi đáp điều gì đó để xem cây vết phân tích hệ thống</div>
+        </div>
+
+        <!-- Sources document list container -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-4 hidden" id="panel-content-sources">
+            <div class="text-slate-500 text-sm text-center py-12">Không có căn cứ tài liệu nào được sử dụng</div>
+        </div>
+    </aside>
+
+    <!-- JS script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

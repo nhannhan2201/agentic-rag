@@ -1,0 +1,101 @@
+/* Custom CSS styling for the Legal RAG UI */
+
+body {
+    font-family: 'Outfit', sans-serif;
+    background-color: #080a0e;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+}
+
+/* Strategy Buttons */
+.strategy-btn {
+    color: #94a3b8;
+    background: transparent;
+}
+.strategy-btn:hover {
+    color: #f1f5f9;
+}
+.strategy-btn.active {
+    color: #ffffff;
+    background-color: #2563eb;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+}
+
+/* Panel Tabs */
+.panel-tab-btn {
+    border-bottom: 2px solid transparent;
+}
+.panel-tab-btn.active {
+    color: #f1f5f9;
+    border-color: #2563eb;
+}
+
+/* Custom Message Styling */
+.user-msg {
+    align-self: flex-end;
+    background-color: #1e293b;
+    border-radius: 20px 20px 4px 20px;
+    max-width: 75%;
+}
+.bot-msg {
+    align-self: flex-start;
+    background-color: #0f1217;
+    border: 1px solid #1e293b/60;
+    border-radius: 20px 20px 20px 4px;
+    max-width: 85%;
+}
+
+/* Trace Node Flow chart style */
+.trace-card {
+    background: #11141c;
+    border: 1px solid #1e293b;
+    border-radius: 16px;
+    position: relative;
+    padding: 16px;
+    transition: all 0.3s ease;
+}
+.trace-card:hover {
+    border-color: #3b82f6;
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.1);
+}
+.trace-card::after {
+    content: '';
+    position: absolute;
+    bottom: -24px;
+    left: 28px;
+    width: 2px;
+    height: 24px;
+    background: #1e293b;
+}
+.trace-card:last-child::after {
+    display: none;
+}
+
+/* Glowing Pulsing Loaders */
+@keyframes pulseGlow {
+    0%, 100% {
+        opacity: 0.6;
+        box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+    }
+    50% {
+        opacity: 1;
+        box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+    }
+}
+.pulsing-loader {
+    animation: pulseGlow 1.5s infinite ease-in-out;
+}
